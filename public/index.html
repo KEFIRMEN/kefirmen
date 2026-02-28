@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KEFIRMEN — Cloud</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --border: #e2e8f0;
+        }
+        [data-theme="dark"] {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --border: #334155;
+        }
+        body { background-color: var(--bg); color: var(--text); transition: 0.3s; }
+        .glass-card { background-color: var(--card); border: 1px solid var(--border); }
+        .themed-input { background-color: var(--bg); color: var(--text); border: 1px solid var(--border); }
+        
+        /* Анимация появления сообщений */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <nav class="border-b border-slate-200 dark:border-slate-800 p-4 sticky top-0 z-50 bg-opacity-80 backdrop-blur-md">
+        <div class="max-w-5xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-black text-indigo-600 dark:text-indigo-400 italic">KEFIRMEN</h1>
+            <button id="theme-btn" class="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xl shadow-md">
+                <i class="fas fa-moon dark:hidden"></i>
+                <i class="fas fa-sun hidden dark:inline"></i>
+            </button>
+        </div>
+    </nav>
+
+    <main class="max-w-xl mx-auto mt-10 px-4 pb-20">
+        <div id="upload-card" class="glass-card rounded-[2.5rem] p-8 shadow-xl">
+            <h2 class="text-xl font-bold mb-6 flex items-center italic">
+                <i class="fas fa-upload mr-3 text-indigo-500"></i>ЗАГРУЗКА
+            </h2>
+            
+            <div class="space-y-4 mb-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="text-[10px] font-bold uppercase opacity-60">Срок</label>
+                        <select id="expiry-time" class="themed-input w-full p-3 rounded-xl text-sm outline-none">
+                            <option value="3600000">1 час</option>
+                            <option value="86400000">24 часа</option>
+                            <option value="604800000" selected>1 неделя</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold uppercase opacity-60">Пароль</label>
+                        <input type="password" id="file-password" placeholder="..." class="themed-input w-full p-3 rounded-xl text-sm outline-none">
+                    </div>
+                </div>
+
+                <div id="drop-zone" class="border-2 border-dashed border-indigo-300 dark:border-slate-600 rounded-2xl p-10 text-center cursor-pointer hover:bg-indigo-50 dark:hover:bg-slate-800 transition-all relative overflow-hidden">
+                    <i id="main-icon" class="fas fa-file-arrow-up text-4xl text-indigo-400 mb-2"></i>
+                    <p id="file-name" class="text-sm font-medium opacity-80">Нажмите для выбора</p>
+                    <p id="file-info" class="text-[10px] text-indigo-500 font-bold mt-1"></p>
+                    <input type="file" id="file-input" class="hidden">
+                    
+                    <div id="progress-container" class="hidden absolute bottom-0 left-0 w-full h-1.5 bg-slate-200">
+                        <div id="progress-bar" class="h-full bg-indigo-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <button id="upload-btn" class="w-full bg-indigo-600 text-white font-black py-4 rounded-2xl hover:bg-indigo-500 shadow-lg active:scale-95 transition-all">
+                ОТПРАВИТЬ
+            </button>
+        </div>
+
+        <div id="result-container" class="hidden glass-card rounded-[2.5rem] p-8 mt-4 text-center shadow-xl border-t-4 border-indigo-500">
+            <h2 class="font-bold mb-4">Файл в облаке!</h2>
+            <div class="flex items-center gap-2 mb-6">
+                <input type="text" id="result-url" class="themed-input flex-1 p-3 rounded-xl font-mono text-xs" readonly>
+                <button onclick="copyUrl()" class="bg-indigo-600 text-white p-3.5 rounded-xl hover:bg-indigo-700 shadow-md">
+                    <i class="fas fa-copy"></i>
+                </button>
+            </div>
+            <a id="visit-link" href="#" target="_blank" class="block mb-6 text-xs font-bold text-indigo-500 underline uppercase italic">Открыть страницу</a>
+            <div class="flex justify-center mb-6 p-4 bg-white rounded-2xl inline-block mx-auto">
+                <img id="qr-code" src="" class="w-32 h-32">
+            </div>
+            <button onclick="location.reload()" class="text-slate-400 text-[10px] font-black hover:text-indigo-500 uppercase tracking-widest">
+                <i class="fas fa-redo mr-1"></i> ЕЩЕ РАЗ
+            </button>
+        </div>
+
+        <div class="mt-12">
+            <div class="inline-flex items-center gap-2 bg-indigo-600 text-white px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider mb-3 shadow-lg shadow-indigo-200 dark:shadow-none">
+                <i class="fas fa-wand-magic-sparkles"></i> ИИ-Ассистент
+            </div>
+            
+            <div class="glass-card rounded-[2rem] overflow-hidden shadow-xl">
+                <div class="bg-gradient-to-r from-indigo-600 to-violet-600 p-5 flex items-center gap-4">
+                    <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center text-xl shadow-inner">🤖</div>
+                    <div class="flex-1">
+                        <h3 class="text-white font-bold text-sm leading-tight">KEFIRMEN AI</h3>
+                        <p class="text-indigo-100 text-[10px] opacity-80">Powered by Gemini · Отвечает мгновенно</p>
+                    </div>
+                    <div class="flex items-center gap-2 text-[10px] font-bold text-white/90 bg-black/10 px-3 py-1 rounded-full">
+                        <span class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse shadow-[0_0_8px_#4ade80]"></span> ОНЛАЙН
+                    </div>
+                </div>
+
+                <div id="ai-messages" class="h-80 overflow-y-auto p-6 space-y-4 bg-slate-50/50 dark:bg-slate-900/20">
+                    <div class="flex gap-3 animate-fade-in">
+                        <div class="w-8 h-8 bg-indigo-600 rounded-full flex items-center justify-center text-xs text-white shrink-0 shadow-md">
+                            <i class="fas fa-robot"></i>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 dark:border-slate-700 text-sm leading-relaxed max-w-[85%]">
+                            Привет! Я ИИ-ассистент KEFIRMEN 🤙<br>Могу составить конспект или помочь с загрузкой!
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700">
+                    <div class="flex gap-2 bg-slate-100 dark:bg-slate-900 p-2 rounded-2xl border border-slate-200 dark:border-slate-700 focus-within:border-indigo-500 transition-all">
+                        <input type="text" id="ai-input" placeholder="Напиши сообщение..." class="bg-transparent flex-1 px-3 py-2 text-sm outline-none">
+                        <button onclick="sendMessage()" class="bg-indigo-600 text-white w-10 h-10 rounded-xl flex items-center justify-center hover:bg-indigo-500 active:scale-95 transition-all shadow-md">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const html = document.documentElement;
+        const themeBtn = document.getElementById('theme-btn');
+        
+        // Тема
+        if (localStorage.getItem('theme') === 'dark') {
+            html.setAttribute('data-theme', 'dark');
+            html.classList.add('dark');
+        }
+        themeBtn.onclick = () => {
+            html.classList.toggle('dark');
+            const isDark = html.classList.contains('dark');
+            html.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+        };
+
+        // Загрузка
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const uploadBtn = document.getElementById('upload-btn');
+        const mainIcon = document.getElementById('main-icon');
+
+        dropZone.onclick = () => fileInput.click();
+        fileInput.onchange = () => {
+            const file = fileInput.files[0];
+            if (file) {
+                document.getElementById('file-name').innerText = file.name;
+                document.getElementById('file-info').innerText = (file.size / 1024 / 1024).toFixed(2) + " MB";
+                if (file.type.includes('image')) mainIcon.className = "fas fa-file-image text-4xl text-emerald-400";
+                else if (file.type.includes('pdf')) mainIcon.className = "fas fa-file-pdf text-4xl text-red-400";
+                else mainIcon.className = "fas fa-file text-4xl text-indigo-400";
+            }
+        };
+
+        uploadBtn.onclick = () => {
+            const file = fileInput.files[0];
+            if (!file) return alert("Файл не выбран");
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('expiry', document.getElementById('expiry-time').value);
+            formData.append('password', document.getElementById('file-password').value);
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/upload', true);
+            document.getElementById('progress-container').classList.remove('hidden');
+            uploadBtn.disabled = true;
+            xhr.upload.onprogress = (e) => {
+                const percent = (e.loaded / e.total) * 100;
+                document.getElementById('progress-bar').style.width = percent + '%';
+                uploadBtn.innerText = `ЗАГРУЗКА: ${Math.round(percent)}%`;
+            };
+            xhr.onload = () => {
+                if (xhr.status === 200) {
+                    const data = JSON.parse(xhr.responseText);
+                    document.getElementById('upload-card').classList.add('hidden');
+                    document.getElementById('result-container').classList.remove('hidden');
+                    document.getElementById('result-url').value = data.url;
+                    document.getElementById('visit-link').href = data.url;
+                    document.getElementById('qr-code').src = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(data.url)}`;
+                }
+            };
+            xhr.send(formData);
+        };
+
+        function copyUrl() {
+            const copyText = document.getElementById("result-url");
+            copyText.select();
+            navigator.clipboard.writeText(copyText.value);
+            alert("Ссылка скопирована!");
+        }
+
+        // --- ЛОГИКА ИИ ---
+        async function sendMessage() {
+            const input = document.getElementById('ai-input');
+            const container = document.getElementById('ai-messages');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // 1. Отображаем сообщение пользователя
+            container.innerHTML += `
+                <div class="flex gap-3 justify-end animate-fade-in">
+                    <div class="bg-indigo-600 text-white p-4 rounded-2xl rounded-tr-none shadow-md text-sm max-w-[85%]">
+                        ${text}
+                    </div>
+                    <div class="w-8 h-8 bg-slate-200 dark:bg-slate-700 rounded-full flex items-center justify-center text-xs shrink-0">
+                        <i class="fas fa-user"></i>
+                    </div>
+                </div>`;
+            
+            input.value = '';
+            container.scrollTop = container.scrollHeight;
+
+            // 2. Индикатор загрузки
+            const loaderId = 'loader-' + Date.now();
+            container.innerHTML += `
+                <div id="${loaderId}" class="flex gap-3 animate-fade-in">
+                    <div class="w-8 h-8 bg-indigo-600 rounded-full flex items-center justify-center text-xs text-white shrink-0">
+                        <i class="fas fa-robot"></i>
+                    </div>
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 dark:border-slate-700 text-sm italic opacity-60">
+                        Думаю...
+                    </div>
+                </div>`;
+            container.scrollTop = container.scrollHeight;
+
+            try {
+                const response = await fetch('/ai-chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+
+                const data = await response.json();
+                document.getElementById(loaderId).remove();
+
+                // 3. Ответ от ИИ
+                container.innerHTML += `
+                    <div class="flex gap-3 animate-fade-in">
+                        <div class="w-8 h-8 bg-indigo-600 rounded-full flex items-center justify-center text-xs text-white shrink-0">
+                            <i class="fas fa-robot"></i>
+                        </div>
+                        <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl rounded-tl-none shadow-sm border border-slate-100 dark:border-slate-700 text-sm leading-relaxed max-w-[85%]">
+                            ${data.answer}
+                        </div>
+                    </div>`;
+            } catch (e) {
+                document.getElementById(loaderId).innerHTML = `<div class="text-red-500 text-xs">❌ Ошибка. Проверь сервер!</div>`;
+            }
+            container.scrollTop = container.scrollHeight;
+        }
+
+        document.getElementById('ai-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+</html>

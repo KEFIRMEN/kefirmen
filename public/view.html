@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KEFIRMEN — Просмотр</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src='https://unpkg.com/tesseract.js@v4.0.1/dist/tesseract.min.js'></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root { --bg: #f1f5f9; --card: #ffffff; --text: #1e293b; }
+        [data-theme="dark"] { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; }
+        body { background-color: var(--bg); color: var(--text); transition: 0.3s; }
+        .glass-card { background-color: var(--card); border: 1px solid rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="glass-card p-8 rounded-[2.5rem] shadow-2xl max-w-2xl w-full text-center">
+        <h1 class="text-2xl font-black mb-6 text-indigo-600 italic">KEFIRMEN</h1>
+        
+        <div id="password-block">
+            <i class="fas fa-lock text-4xl text-indigo-500 mb-4 block"></i>
+            <p class="mb-4 opacity-70">Файл защищен паролем</p>
+            <input type="password" id="pass-input" placeholder="Пароль" class="w-full p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 outline-none text-center mb-4 border-2 focus:border-indigo-500 transition-all">
+            <button onclick="verify()" class="w-full bg-indigo-600 text-white font-bold py-4 rounded-2xl shadow-lg hover:bg-indigo-700 transition-all">ОТКРЫТЬ</button>
+        </div>
+
+        <div id="content-block" class="hidden">
+            <div class="relative bg-slate-100 dark:bg-slate-900 rounded-3xl p-6 min-h-[250px] flex flex-col items-center justify-center mb-6 border">
+                <img id="shared-img" class="rounded-xl max-h-[400px] object-contain hidden">
+                <div id="file-icon-box" class="hidden text-center">
+                    <i class="fas fa-file-lines text-7xl text-indigo-400 mb-3"></i>
+                    <p class="text-sm font-bold opacity-60">ДОКУМЕНТ</p>
+                </div>
+
+                <button onclick="runOCR()" id="lens-btn" class="hidden absolute bottom-4 right-4 bg-white text-slate-900 px-5 py-2.5 rounded-full shadow-2xl font-bold flex items-center hover:scale-105 transition-all text-xs border">
+                    <i class="fas fa-expand text-indigo-600 mr-2"></i> ОБЪЕКТИВ
+                </button>
+            </div>
+
+            <div id="ocr-result" class="hidden mb-6 p-4 bg-indigo-50 dark:bg-slate-800 rounded-2xl border-2 border-dashed border-indigo-200 text-left">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-[10px] font-black text-indigo-500 uppercase">Текст с фото:</span>
+                    <button onclick="copyText()" class="text-xs text-indigo-600 font-bold underline">Копировать</button>
+                </div>
+                <p id="text-output" class="text-sm opacity-80 whitespace-pre-wrap"></p>
+            </div>
+
+            <div class="flex gap-4">
+                <a id="download-link" class="flex-1 bg-indigo-600 text-white font-bold py-3.5 rounded-2xl text-center shadow-md" download>СКАЧАТЬ</a>
+                <button onclick="location.href='/'" class="flex-1 bg-slate-200 dark:bg-slate-700 font-bold py-3.5 rounded-2xl">НА ГЛАВНУЮ</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        if (localStorage.getItem('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const fileId = urlParams.get('id');
+
+        async function verify() {
+            const pass = document.getElementById('pass-input').value;
+            const res = await fetch('/verify-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: fileId, password: pass })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                document.getElementById('password-block').classList.add('hidden');
+                document.getElementById('content-block').classList.remove('hidden');
+                
+                const isImage = data.fileUrl.match(/\.(jpg|jpeg|png|gif|webp)$/i);
+                const imgEl = document.getElementById('shared-img');
+                const iconBox = document.getElementById('file-icon-box');
+                const lensBtn = document.getElementById('lens-btn');
+
+                if (isImage) {
+                    imgEl.src = data.fileUrl;
+                    imgEl.classList.remove('hidden');
+                    lensBtn.classList.remove('hidden');
+                } else {
+                    iconBox.classList.remove('hidden');
+                }
+                document.getElementById('download-link').href = data.fileUrl;
+            } else {
+                alert("Неверный пароль!");
+            }
+        }
+
+        async function runOCR() {
+            const btn = document.getElementById('lens-btn');
+            const output = document.getElementById('ocr-result');
+            const textEl = document.getElementById('text-output');
+            const img = document.getElementById('shared-img');
+
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> ЧИТАЮ...';
+            try {
+                const result = await Tesseract.recognize(img.src, 'rus+eng');
+                output.classList.remove('hidden');
+                textEl.innerText = result.data.text.trim() || "Пусто";
+            } catch (e) { alert("Ошибка OCR"); }
+            btn.innerHTML = '<i class="fas fa-expand text-indigo-600 mr-2"></i> ОБЪЕКТИВ';
+        }
+
+        function copyText() {
+            navigator.clipboard.writeText(document.getElementById('text-output').innerText);
+            alert("Текст скопирован");
+        }
+    </script>
+</body>
+</html>
